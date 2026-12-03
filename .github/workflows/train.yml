@@ -1,0 +1,29 @@
+name: train
+# Entraîne YOLO11n sur Construction-PPE (CPU du runner GitHub), puis publie les poids et les métriques.
+on:
+  workflow_dispatch:
+    inputs:
+      epochs: { description: "Nombre d'époques", default: "25" }
+  push:
+    paths: ["src/train.py"]
+permissions:
+  contents: write
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install -r requirements.txt
+      - name: Entraînement
+        run: python -m src.train --epochs ${{ github.event.inputs.epochs || 25 }} --imgsz 512 --batch 16 --device cpu
+      - name: Publier poids et rapports
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f models/ppe_yolo11n.pt reports/
+          git commit -m "Modèle entraîné et métriques [skip ci]" || echo "rien à publier"
+          git pull --rebase && git push
